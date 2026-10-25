@@ -1,0 +1,676 @@
+/*
+--------------------------------------------------
+Developed by: Joshua Etok
+Contact: etokjoshua@gmail.com
+For professional web development services and collaborations.
+--------------------------------------------------
+*/
+
+/* ========================================= */
+/* SCOPED DESIGN SYSTEM (Zero Global Leaks)  */
+/* ========================================= */
+
+.apfw-wrapper {
+    --apfw-primary: #1e293b;
+    --apfw-primary-hover: #0f172a;
+    --apfw-accent: #2563eb;
+    --apfw-accent-hover: #1d4ed8;
+    --apfw-text: #334155;
+    --apfw-text-muted: #64748b;
+    --apfw-bg-light: #f8fafc;
+    --apfw-bg-hover: #f1f5f9;
+    --apfw-border: #e2e8f0;
+    --apfw-border-hover: #cbd5e1;
+    --apfw-radius: 12px;
+    --apfw-radius-sm: 6px;
+    --apfw-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.03);
+    --apfw-slider-min: 0%;
+    --apfw-slider-max: 100%;
+
+    background: #ffffff;
+    border: 1px solid var(--apfw-border);
+    border-radius: var(--apfw-radius);
+    padding: 1.5rem 1.75rem;
+    box-shadow: var(--apfw-shadow);
+    margin-bottom: 2rem;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: inherit;
+    color: var(--apfw-text);
+    transition: all 0.25s ease;
+    text-align: left;
+}
+
+.apfw-wrapper,
+.apfw-wrapper *,
+.apfw-wrapper *::before,
+.apfw-wrapper *::after {
+    box-sizing: border-box;
+}
+
+/* ========================================= */
+/* HEADER & TITLE                            */
+/* ========================================= */
+
+.apfw-wrapper .apfw-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--apfw-border);
+    padding-bottom: 0.85rem;
+    margin-bottom: 1.5rem;
+}
+
+.apfw-wrapper .apfw-title {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--apfw-primary);
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+}
+
+.apfw-wrapper .apfw-mobile-close {
+    display: none;
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--apfw-text-muted);
+    cursor: pointer;
+    padding: 0.25rem;
+}
+
+/* ========================================= */
+/* ACTIVE FILTER CHIPS / PILLS               */
+/* ========================================= */
+
+.apfw-wrapper .apfw-active-chips {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px dashed var(--apfw-border);
+}
+
+.apfw-wrapper .apfw-chips-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.apfw-wrapper .apfw-chip {
+    display: inline-flex;
+    align-items: center;
+    background: var(--apfw-bg-light);
+    border: 1px solid var(--apfw-border);
+    border-radius: 20px;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.8rem;
+    color: var(--apfw-text);
+    transition: all 0.15s ease;
+}
+
+.apfw-wrapper .apfw-chip:hover {
+    border-color: var(--apfw-border-hover);
+    background: var(--apfw-bg-hover);
+}
+
+.apfw-wrapper .apfw-chip-name {
+    color: var(--apfw-text-muted);
+    margin-right: 0.25rem;
+    font-weight: 600;
+}
+
+.apfw-wrapper .apfw-chip-remove {
+    background: none;
+    border: none;
+    font-size: 1rem;
+    line-height: 1;
+    margin-left: 0.4rem;
+    cursor: pointer;
+    color: var(--apfw-text-muted);
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    transition: all 0.15s ease;
+}
+
+.apfw-wrapper .apfw-chip-remove:hover {
+    background: #e2e8f0;
+    color: #ef4444;
+}
+
+.apfw-wrapper .apfw-chip-clear-all {
+    background: none;
+    border: none;
+    font-size: 0.8rem;
+    color: #ef4444;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+    font-weight: 500;
+    transition: color 0.15s ease;
+}
+
+.apfw-wrapper .apfw-chip-clear-all:hover {
+    color: #dc2626;
+}
+
+/* ========================================= */
+/* GRID & GROUPS                             */
+/* ========================================= */
+
+.apfw-wrapper .apfw-filter-grid,
+.apfw-wrapper .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1.5rem 1.75rem;
+}
+
+.apfw-wrapper .apfw-filter-group,
+.apfw-wrapper .filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.apfw-wrapper .apfw-group-label,
+.apfw-wrapper .filter-group > label {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--apfw-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0;
+}
+
+/* ========================================= */
+/* CATEGORY BUTTONS & DROPDOWN               */
+/* ========================================= */
+
+.apfw-wrapper .apfw-btn-group,
+.apfw-wrapper .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.apfw-wrapper .apfw-cat-btn,
+.apfw-wrapper .cat-btn {
+    background: var(--apfw-bg-light);
+    border: 1px solid var(--apfw-border);
+    padding: 0.35rem 0.85rem;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    color: var(--apfw-text);
+    line-height: 1.4;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.apfw-wrapper .apfw-cat-btn:hover,
+.apfw-wrapper .cat-btn:hover {
+    background: var(--apfw-bg-hover);
+    border-color: var(--apfw-border-hover);
+    color: var(--apfw-primary);
+    transform: translateY(-1px);
+}
+
+.apfw-wrapper .apfw-cat-btn.active,
+.apfw-wrapper .apfw-cat-btn.apfw-active,
+.apfw-wrapper .cat-btn.active {
+    background-color: var(--apfw-primary);
+    color: #ffffff;
+    border-color: var(--apfw-primary);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.apfw-wrapper .apfw-select-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.apfw-wrapper .apfw-select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background: #ffffff;
+    border: 1px solid var(--apfw-border);
+    border-radius: var(--apfw-radius-sm);
+    padding: 0.55rem 2rem 0.55rem 0.75rem;
+    font-size: 0.9rem;
+    color: var(--apfw-text);
+    width: 100%;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+}
+
+.apfw-wrapper .apfw-select:focus {
+    outline: none;
+    border-color: var(--apfw-accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* ========================================= */
+/* DUAL-HANDLE PRICE RANGE SLIDER            */
+/* ========================================= */
+
+.apfw-wrapper .apfw-price-range,
+.apfw-wrapper .price-range {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.apfw-wrapper .apfw-input-affix {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+}
+
+.apfw-wrapper .apfw-affix-symbol {
+    position: absolute;
+    left: 0.65rem;
+    font-size: 0.85rem;
+    color: var(--apfw-text-muted);
+    pointer-events: none;
+    user-select: none;
+}
+
+.apfw-wrapper .apfw-input {
+    padding: 0.45rem 0.5rem 0.45rem 1.6rem;
+    border: 1px solid var(--apfw-border);
+    border-radius: var(--apfw-radius-sm);
+    width: 100%;
+    font-size: 0.85rem;
+    color: var(--apfw-text);
+    transition: all 0.15s ease;
+    background: #ffffff;
+}
+
+.apfw-wrapper .apfw-input:focus {
+    outline: none;
+    border-color: var(--apfw-accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.apfw-wrapper .apfw-range-dash {
+    color: var(--apfw-text-muted);
+    font-weight: 600;
+}
+
+.apfw-wrapper .apfw-dual-slider-wrap {
+    position: relative;
+    width: 100%;
+    height: 24px;
+    margin-top: 0.4rem;
+    display: flex;
+    align-items: center;
+}
+
+.apfw-wrapper .apfw-slider-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    z-index: 1;
+}
+
+.apfw-wrapper .apfw-slider-fill {
+    position: absolute;
+    left: var(--apfw-slider-min, 0%);
+    width: calc(var(--apfw-slider-max, 100%) - var(--apfw-slider-min, 0%));
+    height: 5px;
+    background: var(--apfw-primary);
+    border-radius: 4px;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.apfw-wrapper .apfw-slider-thumb {
+    position: absolute;
+    width: 100%;
+    height: 5px;
+    background: none;
+    pointer-events: none;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    z-index: 3;
+    margin: 0;
+    border: none;
+}
+
+/* Webkit Thumbs */
+.apfw-wrapper .apfw-slider-thumb::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    pointer-events: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid var(--apfw-primary);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    cursor: grab;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.apfw-wrapper .apfw-slider-thumb::-webkit-slider-thumb:active {
+    cursor: grabbing;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px rgba(30, 41, 59, 0.15);
+}
+
+/* Firefox Thumbs */
+.apfw-wrapper .apfw-slider-thumb::-moz-range-thumb {
+    pointer-events: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid var(--apfw-primary);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    cursor: grab;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.apfw-wrapper .apfw-slider-thumb::-moz-range-thumb:active {
+    cursor: grabbing;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px rgba(30, 41, 59, 0.15);
+}
+
+/* ========================================= */
+/* CHECKBOXES & RADIOS                       */
+/* ========================================= */
+
+.apfw-wrapper .apfw-checkbox-group,
+.apfw-wrapper .apfw-radio-group,
+.apfw-wrapper .checkbox-group,
+.apfw-wrapper .radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    max-height: 180px;
+    overflow-y: auto;
+    padding-right: 0.35rem;
+}
+
+.apfw-wrapper .apfw-checkbox-group::-webkit-scrollbar,
+.apfw-wrapper .apfw-radio-group::-webkit-scrollbar {
+    width: 4px;
+}
+.apfw-wrapper .apfw-checkbox-group::-webkit-scrollbar-thumb,
+.apfw-wrapper .apfw-radio-group::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+
+.apfw-wrapper .apfw-checkbox-item,
+.apfw-wrapper .apfw-radio-item,
+.apfw-wrapper .checkbox-item,
+.apfw-wrapper .radio-item {
+    font-weight: 400 !important;
+    text-transform: none !important;
+    font-size: 0.88rem;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    cursor: pointer;
+    color: var(--apfw-text);
+    user-select: none;
+    transition: color 0.15s ease;
+    margin: 0;
+}
+
+.apfw-wrapper .apfw-checkbox-item:hover,
+.apfw-wrapper .apfw-radio-item:hover,
+.apfw-wrapper .checkbox-item:hover,
+.apfw-wrapper .radio-item:hover {
+    color: var(--apfw-primary);
+}
+
+.apfw-wrapper .apfw-checkbox-item input[type="checkbox"],
+.apfw-wrapper .apfw-radio-item input[type="radio"],
+.apfw-wrapper .checkbox-item input[type="checkbox"],
+.apfw-wrapper .radio-item input[type="radio"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--apfw-primary);
+    margin: 0;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+/* ========================================= */
+/* STAR RATING                               */
+/* ========================================= */
+
+.apfw-wrapper .apfw-rating-stars,
+.apfw-wrapper .rating-stars {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 0.2rem;
+}
+
+.apfw-wrapper .apfw-rating-stars input,
+.apfw-wrapper .rating-stars input {
+    display: none;
+}
+
+.apfw-wrapper .apfw-rating-stars label,
+.apfw-wrapper .rating-stars label {
+    font-size: 1.5rem;
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: color 0.15s ease, transform 0.15s ease;
+    line-height: 1;
+    margin: 0;
+    padding: 0;
+}
+
+.apfw-wrapper .apfw-rating-stars input:checked ~ label,
+.apfw-wrapper .apfw-rating-stars label:hover,
+.apfw-wrapper .apfw-rating-stars label:hover ~ label,
+.apfw-wrapper .rating-stars input:checked ~ label,
+.apfw-wrapper .rating-stars label:hover,
+.apfw-wrapper .rating-stars label:hover ~ label {
+    color: #f59e0b;
+}
+
+.apfw-wrapper .apfw-rating-stars label:hover,
+.apfw-wrapper .rating-stars label:hover {
+    transform: scale(1.15);
+}
+
+/* ========================================= */
+/* ACTION BUTTONS (Scoped & Namespaced)      */
+/* ========================================= */
+
+.apfw-wrapper .apfw-filter-actions,
+.apfw-wrapper .filter-actions {
+    margin-top: 1.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--apfw-border);
+    padding-top: 1.25rem;
+}
+
+.apfw-wrapper .apfw-btn-primary,
+.apfw-wrapper .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--apfw-primary);
+    color: #ffffff;
+    border: none;
+    padding: 0.6rem 1.35rem;
+    border-radius: var(--apfw-radius-sm);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.88rem;
+    letter-spacing: 0.01em;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    text-decoration: none;
+}
+
+.apfw-wrapper .apfw-btn-primary:hover,
+.apfw-wrapper .btn-primary:hover {
+    background: var(--apfw-primary-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+    color: #ffffff;
+}
+
+.apfw-wrapper .apfw-btn-primary:active,
+.apfw-wrapper .btn-primary:active {
+    transform: translateY(0);
+}
+
+.apfw-wrapper .apfw-btn-link,
+.apfw-wrapper .btn-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: none;
+    border: none;
+    color: var(--apfw-text-muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: 500;
+    transition: color 0.15s ease;
+    padding: 0.4rem;
+    text-decoration: none;
+}
+
+.apfw-wrapper .apfw-btn-link:hover,
+.apfw-wrapper .btn-link:hover {
+    color: #ef4444;
+}
+
+/* ========================================= */
+/* RESPONSIVE MOBILE TOGGLE & DRAWER         */
+/* ========================================= */
+
+.apfw-wrapper .apfw-mobile-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    background: var(--apfw-primary);
+    color: #ffffff;
+    border: none;
+    padding: 0.75rem 1rem;
+    border-radius: var(--apfw-radius-sm);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 1rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.apfw-wrapper .apfw-badge {
+    background: var(--apfw-accent);
+    color: #ffffff;
+    font-size: 0.75rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 12px;
+    font-weight: 700;
+}
+
+@media (max-width: 768px) {
+    .apfw-wrapper .apfw-mobile-toggle {
+        display: flex;
+    }
+
+    .apfw-wrapper:has(.apfw-mobile-toggle) .apfw-body {
+        display: none;
+    }
+
+    .apfw-wrapper:has(.apfw-mobile-toggle) .apfw-body.apfw-open {
+        display: block;
+        animation: apfwSlideDown 0.25s ease-out;
+    }
+
+    .apfw-wrapper .apfw-mobile-close {
+        display: block;
+    }
+
+    .apfw-wrapper .apfw-filter-grid,
+    .apfw-wrapper .filter-grid {
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+    }
+}
+
+@keyframes apfwSlideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ========================================= */
+/* GRID LOADING SPINNER STATE                */
+/* ========================================= */
+
+.apfw-loading {
+    opacity: 0.55 !important;
+    pointer-events: none !important;
+    transition: opacity 0.25s ease;
+    position: relative;
+    min-height: 120px;
+}
+
+.apfw-loading::after {
+    content: "";
+    position: absolute;
+    top: 35%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 44px;
+    height: 44px;
+    border: 3.5px solid #e2e8f0;
+    border-top: 3.5px solid #1e293b;
+    border-radius: 50%;
+    animation: apfw-spin 0.85s cubic-bezier(0.6, 0.2, 0.4, 0.8) infinite;
+    z-index: 20;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+@keyframes apfw-spin {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.apfw-no-products {
+    background: #f8fafc;
+    border: 1px dashed #e2e8f0;
+    border-radius: 8px;
+    padding: 1.75rem 1.5rem;
+    text-align: center;
+    color: #64748b;
+    font-size: 0.95rem;
+}
