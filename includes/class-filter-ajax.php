@@ -19,140 +19,62 @@ class APFW_Filter_Ajax {
      */
     protected static $active_price_filter = [];
 
-    /**
-     * Guards the zero-config pre_get_posts catch-all so it only auto-filters the
-     * first secondary (non-main) product query per request, instead of leaking
-     * into every unrelated product widget/grid present on the same page.
-     *
-     * @var bool
-     */
-    protected static $secondary_query_filtered = false;
-
     public function __construct() {
         add_action( 'wp_ajax_apfw_filter_products', [ $this, 'ajax_filter_products' ] );
         add_action( 'wp_ajax_nopriv_apfw_filter_products', [ $this, 'ajax_filter_products' ] );
 
-        // REST Route for Elementor Loop Grids & headless setups
-        add_action( 'rest_api_init', [ $this, 'register_rest_routes' ] );
-
-        // 100% Automatic Elementor & WooCommerce SSR Synchronization (Zero Manual Config Needed)
+        // Automatic Server-Side URL State Synchronization for standard WooCommerce archives
         add_action( 'woocommerce_product_query', [ $this, 'filter_woocommerce_archive_query' ] );
-        add_action( 'pre_get_posts', [ $this, 'auto_filter_any_product_query' ], 10, 1 );
-
-        // Automatically hook any Elementor Query ID if specified in URL or via Elementor action
-        if ( ! empty( $_GET['apfw_query_id'] ) ) {
-            self::register_elementor_query_hook( sanitize_key( wp_unslash( $_GET['apfw_query_id'] ) ) );
-        }
-    }
-
-    public function register_rest_routes() {
-        register_rest_route( 'advanced-filter/v1', '/elementor-loop', [
-            'methods'             => 'POST',
-            'callback'            => [ $this, 'rest_filter_products' ],
-            'permission_callback' => '__return_true',
-        ] );
     }
 
     /**
-     * Register an Elementor Query hook for SSR and initial page loads.
+     * Check whether any APFW filter parameters exist in the given array.
      *
-     * @param string $query_id The Elementor Loop Grid query ID.
+     * @param array $params Request parameters.
+     * @return bool
      */
-    public static function register_elementor_query_hook( $query_id ) {
-        $query_id = sanitize_key( $query_id );
-        if ( empty( $query_id ) ) {
-            return;
-        }
-
-        add_action( 'elementor/query/' . $query_id, function( $query ) {
-            if ( ! empty( $_GET ) ) {
-                self::apply_elementor_filters( $query, wp_unslash( $_GET ) );
-            }
-        } );
+    public static function has_active_filters( $params ) {
+        return ! empty( $params['apfw_category'] )
+            || ( isset( $params['apfw_min_price'] ) && '' !== $params['apfw_min_price'] )
+            || ( isset( $params['apfw_max_price'] ) && '' !== $params['apfw_max_price'] )
+            || ! empty( $params['apfw_attr'] )
+            || ! empty( $params['apfw_size'] )
+            || ! empty( $params['apfw_color'] )
+            || ! empty( $params['apfw_rating'] )
+            || ! empty( $params['apfw_in_stock'] )
+            || ! empty( $params['apfw_on_sale'] )
+            || ! empty( $params['apfw_search'] );
     }
 
     /**
-     * Automatically intercept ANY product loop query on the page (Elementor Loop Grid,
-     * Elementor Products, or theme archives) without requiring any manual Query ID setup.
+     * Apply URL parameters to WooCommerce main shop/archive query on initial page loads.
      *
-     * @param WP_Query $query The query object.
-     */
-    public function auto_filter_any_product_query( $query ) {
-        if ( is_admin() || ! ( $query instanceof WP_Query ) ) {
-            return;
-        }
-
-        // Avoid filtering nav menus or secondary attachments
-        $post_type = $query->get( 'post_type' );
-        $is_product = ( 'product' === $post_type || ( is_array( $post_type ) && in_array( 'product', $post_type, true ) ) );
-
-        if ( ! $is_product ) {
-            return;
-        }
-
-        // The main query is already handled by filter_woocommerce_archive_query()
-        // via the dedicated woocommerce_product_query hook; skip it here to avoid
-        // applying the same filters twice.
-        if ( $query->is_main_query() ) {
-            return;
-        }
-
-        // Don't filter single product page's own secondary queries (related/upsells)
-        if ( function_exists( 'is_product' ) && is_product() ) {
-            return;
-        }
-
-        // Only auto-filter the first secondary product grid encountered on the page
-        // (the zero-config Elementor Loop Grid use case). Without this guard, every
-        // other unrelated product widget/grid further down the same page would also
-        // get silently filtered/emptied whenever an apfw_* param is present in the URL.
-        if ( self::$secondary_query_filtered ) {
-            return;
-        }
-
-        if ( self::apply_url_filters_if_present( $query ) ) {
-            self::$secondary_query_filtered = true;
-        }
-    }
-
-    /**
-     * Apply URL parameters to WooCommerce main shop/archive query for initial page loads.
-     *
-     * @param WP_Query $query The main query.
+     * @param WP_Query $query The main WooCommerce product query.
      */
     public function filter_woocommerce_archive_query( $query ) {
         if ( is_admin() || ! $query->is_main_query() ) {
             return;
         }
 
-        self::apply_url_filters_if_present( $query );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $get_params = wp_unslash( $_GET );
+        if ( self::has_active_filters( $get_params ) ) {
+            self::apply_product_filters( $query, $get_params );
+
+            if ( ! empty( $get_params['apfw_search'] ) && empty( $query->get( 's' ) ) ) {
+                $query->set( 's', sanitize_text_field( $get_params['apfw_search'] ) );
+            }
+
+            if ( ( isset( $get_params['apfw_min_price'] ) && '' !== $get_params['apfw_min_price'] ) || ( isset( $get_params['apfw_max_price'] ) && '' !== $get_params['apfw_max_price'] ) ) {
+                self::prepare_price_filter( $get_params );
+                $query->set( 'apfw_filter_query', true );
+                add_filter( 'posts_clauses', [ __CLASS__, 'filter_price_clauses' ], 20, 2 );
+            }
+        }
     }
 
     /**
-     * Apply tax/meta/price filters from the current $_GET to a product query, if any
-     * apfw_* filter parameter is present. Shared by the main-query and secondary-query hooks.
-     *
-     * @param WP_Query $query The query to filter.
-     * @return bool Whether any filter parameter was present and applied.
-     */
-    protected static function apply_url_filters_if_present( $query ) {
-        if ( empty( $_GET['apfw_category'] ) && empty( $_GET['apfw_min_price'] ) && empty( $_GET['apfw_max_price'] ) && empty( $_GET['apfw_size'] ) && empty( $_GET['apfw_color'] ) && empty( $_GET['apfw_rating'] ) && empty( $_GET['apfw_in_stock'] ) ) {
-            return false;
-        }
-
-        self::apply_elementor_filters( $query, wp_unslash( $_GET ) );
-
-        if ( ! empty( $_GET['apfw_min_price'] ) || ! empty( $_GET['apfw_max_price'] ) ) {
-            self::prepare_price_filter( wp_unslash( $_GET ) );
-            $query->set( 'apfw_filter_query', true );
-            add_filter( 'posts_clauses', [ __CLASS__, 'filter_price_clauses' ], 20, 2 );
-        }
-
-        return true;
-    }
-
-    /**
-     * Handler for admin-ajax requests.
+     * Handler for standard WooCommerce admin-ajax requests.
      */
     public function ajax_filter_products() {
         $nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
@@ -162,134 +84,178 @@ class APFW_Filter_Ajax {
         }
 
         $params = wp_unslash( $_POST );
-        $this->process_filter_request( $params, false );
+        $this->process_filter_request( $params );
     }
 
     /**
-     * Handler for REST API requests.
+     * Compute live facet counts for categories and attributes based on active filter context.
      *
-     * @param WP_REST_Request $request The REST request.
-     * @return WP_REST_Response
+     * @param array $params Active request parameters.
+     * @return array [ taxonomy => [ slug => count ] ]
      */
-    public function rest_filter_products( $request ) {
-        $params = $request->get_params();
-        return $this->process_filter_request( $params, true );
-    }
+    protected static function compute_facet_counts( $params ) {
+        $counts = [];
 
-    /**
-     * Auto-detect Elementor Loop item template ID from the active page document data.
-     *
-     * @param int $page_id The post ID of the page.
-     * @return int
-     */
-    public static function auto_detect_elementor_loop_template_id( $page_id ) {
-        if ( ! class_exists( '\Elementor\Plugin' ) || empty( $page_id ) ) {
-            return 0;
-        }
+        // 1. Category counts (computed with all current filters except apfw_category)
+        $cat_params = $params;
+        unset( $cat_params['apfw_category'] );
+        $cat_ids = self::get_matching_product_ids( $cat_params );
 
-        $document = \Elementor\Plugin::$instance->documents->get( $page_id );
-        if ( ! $document ) {
-            return 0;
-        }
-
-        $elements = $document->get_elements_data();
-        return self::find_loop_template_recursive( $elements );
-    }
-
-    /**
-     * Recursively search Elementor element tree for a loop-grid widget and its template_id.
-     *
-     * @param array $elements Element tree.
-     * @return int
-     */
-    protected static function find_loop_template_recursive( $elements ) {
-        if ( ! is_array( $elements ) ) {
-            return 0;
-        }
-
-        foreach ( $elements as $element ) {
-            if ( isset( $element['widgetType'] ) && 'loop-grid' === $element['widgetType'] ) {
-                if ( ! empty( $element['settings']['template_id'] ) ) {
-                    return (int) $element['settings']['template_id'];
-                }
+        $categories = get_terms( [ 'taxonomy' => 'product_cat', 'hide_empty' => false ] );
+        if ( ! empty( $categories ) && ! is_wp_error( $categories ) ) {
+            $counts['product_cat'] = [];
+            foreach ( $categories as $cat ) {
+                $counts['product_cat'][ $cat->slug ] = 0;
             }
-            if ( ! empty( $element['elements'] ) ) {
-                $found = self::find_loop_template_recursive( $element['elements'] );
-                if ( $found > 0 ) {
-                    return $found;
-                }
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * Core filter processor shared between AJAX and REST.
-     *
-     * @param array $params  Request parameters.
-     * @param bool  $is_rest Whether this is a REST request.
-     * @return mixed
-     */
-    public function process_filter_request( $params, $is_rest = false ) {
-        $paged       = isset( $params['paged'] ) ? absint( $params['paged'] ) : 1;
-        $filter_mode = isset( $params['filter_mode'] ) ? sanitize_text_field( $params['filter_mode'] ) : 'standard';
-        $template_id = isset( $params['template_id'] ) ? absint( $params['template_id'] ) : 0;
-        $page_url    = isset( $params['page_url'] ) ? esc_url_raw( $params['page_url'] ) : '';
-
-        // AUTOMATIC ELEMENTOR SYNC: If template_id is missing, auto-detect it from the page or store
-        if ( empty( $template_id ) && class_exists( '\Elementor\Plugin' ) ) {
-            if ( ! empty( $page_url ) ) {
-                $page_id = url_to_postid( $page_url );
-                if ( $page_id ) {
-                    $detected = self::auto_detect_elementor_loop_template_id( $page_id );
-                    if ( $detected > 0 ) {
-                        $template_id = $detected;
-                        $filter_mode = 'elementor';
+            if ( ! empty( $cat_ids ) ) {
+                $term_rows = wp_get_object_terms( $cat_ids, 'product_cat', [ 'fields' => 'all_with_object_id' ] );
+                if ( ! is_wp_error( $term_rows ) ) {
+                    $seen = [];
+                    foreach ( $term_rows as $tr ) {
+                        $seen[ $tr->slug ][ $tr->object_id ] = true;
+                    }
+                    foreach ( $seen as $slug => $obj_map ) {
+                        $counts['product_cat'][ $slug ] = count( $obj_map );
                     }
                 }
             }
+        }
 
-            // Fallback: check if there is an active loop-item template in the store
-            if ( empty( $template_id ) && 'elementor' === $filter_mode ) {
-                $loop_templates = get_posts( [
-                    'post_type'      => 'elementor_library',
-                    'post_status'    => 'publish',
-                    'posts_per_page' => 1,
-                    'meta_key'       => '_elementor_template_type',
-                    'meta_value'     => 'loop-item',
-                    'fields'         => 'ids',
-                ] );
-                if ( ! empty( $loop_templates ) ) {
-                    $template_id = (int) $loop_templates[0];
+        // 2. Attribute counts (computed per attribute taxonomy, excluding self filter so multi-select works)
+        if ( function_exists( 'wc_get_attribute_taxonomies' ) ) {
+            $attr_taxonomies = wc_get_attribute_taxonomies();
+            if ( ! empty( $attr_taxonomies ) ) {
+                foreach ( $attr_taxonomies as $tax_obj ) {
+                    $tax_name = wc_attribute_taxonomy_name( $tax_obj->attribute_name );
+                    if ( ! taxonomy_exists( $tax_name ) ) {
+                        continue;
+                    }
+                    $terms = get_terms( [ 'taxonomy' => $tax_name, 'hide_empty' => false ] );
+                    if ( empty( $terms ) || is_wp_error( $terms ) ) {
+                        continue;
+                    }
+
+                    $attr_params = $params;
+                    if ( isset( $attr_params['apfw_attr'][ $tax_name ] ) ) {
+                        unset( $attr_params['apfw_attr'][ $tax_name ] );
+                    }
+                    $matching_ids = self::get_matching_product_ids( $attr_params );
+
+                    $counts[ $tax_name ] = [];
+                    foreach ( $terms as $t ) {
+                        $counts[ $tax_name ][ $t->slug ] = 0;
+                    }
+
+                    if ( ! empty( $matching_ids ) ) {
+                        $term_rows = wp_get_object_terms( $matching_ids, $tax_name, [ 'fields' => 'all_with_object_id' ] );
+                        if ( ! is_wp_error( $term_rows ) ) {
+                            $seen = [];
+                            foreach ( $term_rows as $tr ) {
+                                $seen[ $tr->slug ][ $tr->object_id ] = true;
+                            }
+                            foreach ( $seen as $slug => $obj_map ) {
+                                $counts[ $tax_name ][ $slug ] = count( $obj_map );
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // Security check: validate template_id permissions and existence
-        if ( 'elementor' === $filter_mode && $template_id > 0 ) {
-            $template_post = get_post( $template_id );
-            if ( ! $template_post || 'publish' !== $template_post->post_status || post_password_required( $template_post ) || 'elementor_library' !== $template_post->post_type ) {
-                $template_id = 0;
-                $filter_mode = 'standard';
+        return $counts;
+    }
+
+    /**
+     * Helper to fetch matching product IDs for facet counting.
+     *
+     * @param array $params Filter parameters.
+     * @return int[]
+     */
+    protected static function get_matching_product_ids( $params ) {
+        $args = [
+            'post_type'              => 'product',
+            'post_status'            => 'publish',
+            'posts_per_page'         => 1000,
+            'fields'                 => 'ids',
+            'no_found_rows'          => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
+            'ignore_sticky_posts'    => true,
+            'apfw_filter_query'      => true,
+        ];
+
+        $search = ! empty( $params['apfw_search'] ) ? sanitize_text_field( $params['apfw_search'] ) : ( ! empty( $params['s'] ) ? sanitize_text_field( $params['s'] ) : '' );
+        if ( '' !== $search ) {
+            $args['s'] = $search;
+        }
+
+        $temp_query = new WP_Query();
+        self::apply_product_filters( $temp_query, $params );
+        $args['tax_query']  = $temp_query->get( 'tax_query' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+        $args['meta_query'] = $temp_query->get( 'meta_query' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+        if ( ! empty( $temp_query->get( 'post__in' ) ) ) {
+            $args['post__in'] = $temp_query->get( 'post__in' );
+        }
+
+        self::prepare_price_filter( $params );
+        add_filter( 'posts_clauses', [ __CLASS__, 'filter_price_clauses' ], 20, 2 );
+
+        $q = new WP_Query( $args );
+
+        remove_filter( 'posts_clauses', [ __CLASS__, 'filter_price_clauses' ], 20 );
+        self::$active_price_filter = [];
+
+        return ! empty( $q->posts ) ? array_map( 'absint', $q->posts ) : [];
+    }
+
+    /**
+     * Core filter processor for standard WooCommerce loops and Custom Post Types.
+     *
+     * @param array $params Request parameters.
+     */
+    public function process_filter_request( $params ) {
+        $post_type = ! empty( $params['post_type'] ) ? sanitize_key( $params['post_type'] ) : 'product';
+
+        // Route non-WooCommerce post types (or when WooCommerce is inactive) to Universal CPT processor
+        if ( 'product' !== $post_type || ! class_exists( 'WooCommerce' ) ) {
+            $this->process_cpt_filter_request( $params, $post_type );
+            return;
+        }
+
+        $paged    = isset( $params['paged'] ) && absint( $params['paged'] ) > 0 ? absint( $params['paged'] ) : 1;
+        $page_url = isset( $params['page_url'] ) ? esc_url_raw( $params['page_url'] ) : '';
+
+        // Sanitize dynamic attribute array
+        $clean_attrs = [];
+        if ( ! empty( $params['apfw_attr'] ) && is_array( $params['apfw_attr'] ) ) {
+            foreach ( $params['apfw_attr'] as $tax => $terms ) {
+                $clean_tax = sanitize_key( $tax );
+                if ( taxonomy_exists( $clean_tax ) && ! empty( $terms ) ) {
+                    $clean_attrs[ $clean_tax ] = array_values( array_filter( array_map( 'sanitize_text_field', (array) $terms ) ) );
+                }
             }
         }
 
+        $search_keyword = ! empty( $params['apfw_search'] )
+            ? sanitize_text_field( $params['apfw_search'] )
+            : ( ! empty( $params['s'] ) ? sanitize_text_field( $params['s'] ) : '' );
+
         // Whitelist cache parameters to prevent transient spam & cache pollution
         $cache_params = [
-            'category'    => isset( $params['apfw_category'] ) ? sanitize_text_field( $params['apfw_category'] ) : '',
-            'size'        => isset( $params['apfw_size'] ) ? (array) $params['apfw_size'] : [],
-            'size_attr'   => isset( $params['apfw_size_attr'] ) ? sanitize_text_field( $params['apfw_size_attr'] ) : '',
-            'color'       => isset( $params['apfw_color'] ) ? sanitize_text_field( $params['apfw_color'] ) : '',
-            'color_attr'  => isset( $params['apfw_color_attr'] ) ? sanitize_text_field( $params['apfw_color_attr'] ) : '',
-            'rating'      => isset( $params['apfw_rating'] ) ? sanitize_text_field( $params['apfw_rating'] ) : '',
-            'in_stock'    => isset( $params['apfw_in_stock'] ) ? sanitize_text_field( $params['apfw_in_stock'] ) : '',
-            'min_price'   => isset( $params['apfw_min_price'] ) ? sanitize_text_field( $params['apfw_min_price'] ) : '',
-            'max_price'   => isset( $params['apfw_max_price'] ) ? sanitize_text_field( $params['apfw_max_price'] ) : '',
-            'orderby'     => isset( $params['orderby'] ) ? sanitize_text_field( $params['orderby'] ) : '',
-            's'           => isset( $params['s'] ) ? sanitize_text_field( $params['s'] ) : '',
-            'paged'       => $paged,
-            'filter_mode' => $filter_mode,
-            'template_id' => $template_id,
+            'category'   => isset( $params['apfw_category'] ) ? sanitize_text_field( $params['apfw_category'] ) : '',
+            'attr'       => $clean_attrs,
+            'size'       => isset( $params['apfw_size'] ) ? array_map( 'sanitize_text_field', (array) $params['apfw_size'] ) : [],
+            'size_attr'  => isset( $params['apfw_size_attr'] ) ? sanitize_text_field( $params['apfw_size_attr'] ) : '',
+            'color'      => isset( $params['apfw_color'] ) ? sanitize_text_field( $params['apfw_color'] ) : '',
+            'color_attr' => isset( $params['apfw_color_attr'] ) ? sanitize_text_field( $params['apfw_color_attr'] ) : '',
+            'rating'     => isset( $params['apfw_rating'] ) ? sanitize_text_field( $params['apfw_rating'] ) : '',
+            'in_stock'   => isset( $params['apfw_in_stock'] ) ? sanitize_text_field( $params['apfw_in_stock'] ) : '',
+            'on_sale'    => isset( $params['apfw_on_sale'] ) ? sanitize_text_field( $params['apfw_on_sale'] ) : '',
+            'min_price'  => isset( $params['apfw_min_price'] ) ? sanitize_text_field( $params['apfw_min_price'] ) : '',
+            'max_price'  => isset( $params['apfw_max_price'] ) ? sanitize_text_field( $params['apfw_max_price'] ) : '',
+            'orderby'    => isset( $params['orderby'] ) ? sanitize_text_field( $params['orderby'] ) : '',
+            's'          => $search_keyword,
+            'paged'      => $paged,
         ];
 
         $cache_version = get_option( 'apfw_cache_version', '1' );
@@ -299,16 +265,13 @@ class APFW_Filter_Ajax {
         if ( ! $has_cb ) {
             $cached = get_transient( $cache_key );
             if ( false !== $cached ) {
-                if ( $is_rest ) {
-                    return rest_ensure_response( $cached );
-                }
                 wp_send_json_success( $cached );
                 return;
             }
         }
 
-        // Determine products per page
         $default_per_page = wc_get_default_products_per_row() * wc_get_default_product_rows_per_page();
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
         $posts_per_page   = apply_filters( 'loop_shop_per_page', $default_per_page );
 
         $args = [
@@ -322,7 +285,7 @@ class APFW_Filter_Ajax {
             'apfw_filter_query'   => true,
         ];
 
-        // Ordering support
+        // Preserve WooCommerce catalog ordering
         if ( ! empty( $params['orderby'] ) && function_exists( 'WC' ) ) {
             $ordering_args   = WC()->query->get_catalog_ordering_args( sanitize_text_field( $params['orderby'] ) );
             $args['orderby'] = $ordering_args['orderby'];
@@ -332,28 +295,30 @@ class APFW_Filter_Ajax {
             }
         }
 
-        // Search support
-        if ( ! empty( $params['s'] ) ) {
-            $args['s'] = sanitize_text_field( $params['s'] );
+        // Preserve search keyword
+        if ( '' !== $search_keyword ) {
+            $args['s'] = $search_keyword;
         }
 
         $temp_query = new WP_Query();
-        self::apply_elementor_filters( $temp_query, $params );
+        self::apply_product_filters( $temp_query, $params );
 
-        $args['tax_query']  = $temp_query->get( 'tax_query' );
-        $args['meta_query'] = $temp_query->get( 'meta_query' );
+        $args['tax_query']  = $temp_query->get( 'tax_query' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+        $args['meta_query'] = $temp_query->get( 'meta_query' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+        if ( ! empty( $temp_query->get( 'post__in' ) ) ) {
+            $args['post__in'] = $temp_query->get( 'post__in' );
+        }
 
-        // Setup price lookup filter via posts_clauses
+        // Setup high-speed price lookup filter via posts_clauses
         self::prepare_price_filter( $params );
         add_filter( 'posts_clauses', [ __CLASS__, 'filter_price_clauses' ], 20, 2 );
 
         $query = new WP_Query( $args );
 
-        // Remove posts_clauses filter immediately after query execution
         remove_filter( 'posts_clauses', [ __CLASS__, 'filter_price_clauses' ], 20 );
         self::$active_price_filter = [];
 
-        // Setup WooCommerce loop globals so themes and templates render cleanly
+        // Setup standard WooCommerce loop properties so theme columns and classes work natively
         if ( function_exists( 'wc_setup_loop' ) ) {
             wc_setup_loop( [
                 'columns'      => wc_get_default_products_per_row(),
@@ -367,36 +332,42 @@ class APFW_Filter_Ajax {
             ] );
         }
 
-        ob_start();
-        global $wp_query;
-        $temp_global_query = $wp_query;
-        $wp_query          = $query;
+        $loop_template_id = self::resolve_elementor_loop_template_id( $params );
+        if ( $loop_template_id > 0 ) {
+            $html = self::render_elementor_loop_items( $query, $loop_template_id );
+        } else {
+            ob_start();
+            global $wp_query;
+            $temp_global_query = $wp_query;
+            $wp_query          = $query;
 
-        if ( $query->have_posts() ) {
-            if ( 'elementor' === $filter_mode && $template_id && class_exists( '\Elementor\Plugin' ) ) {
-                while ( $query->have_posts() ) {
-                    $query->the_post();
-                    echo '<div class="e-loop-item e-loop-item-' . esc_attr( get_the_ID() ) . ' elementor-repeater-item-' . esc_attr( get_the_ID() ) . '">';
-                    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-                    echo \Elementor\Plugin::instance()->frontend->get_builder_content_for_display( $template_id, true );
-                    echo '</div>';
-                }
-            } else {
+            if ( $query->have_posts() ) {
                 while ( $query->have_posts() ) {
                     $query->the_post();
                     wc_get_template_part( 'content', 'product' );
                 }
+            } else {
+                echo '<li class="woocommerce-info apfw-no-products" style="list-style:none; grid-column: 1 / -1; width: 100%;">
+                        <div class="apfw-empty-state">
+                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                            <p>' . esc_html__( 'No products match your selected filters.', 'advanced-product-filter-for-woocommerce' ) . '</p>
+                            <button type="button" class="apfw-empty-reset-btn">' . esc_html__( 'Reset all filters', 'advanced-product-filter-for-woocommerce' ) . '</button>
+                        </div>
+                      </li>';
             }
-        } else {
-            echo '<li class="woocommerce-info apfw-no-products" style="list-style:none; grid-column: 1 / -1;">' . esc_html__( 'No products were found matching your selection.', 'advanced-product-filter-for-woocommerce' ) . '</li>';
+            $html = ob_get_clean();
+            $wp_query = $temp_global_query;
+            wp_reset_postdata();
         }
-        $html = ob_get_clean();
 
-        // Render Pagination with custom base URL if provided
+        // Render standard WooCommerce Pagination with base URL
         ob_start();
         if ( $query->have_posts() && $query->max_num_pages > 1 ) {
             if ( ! empty( $page_url ) ) {
-                $base = trailingslashit( strtok( $page_url, '?' ) ) . '%_%';
+                $clean_base = strtok( $page_url, '?' );
+                $clean_base = preg_replace( '#/page/\d+/?$#', '/', $clean_base );
+                $base       = trailingslashit( $clean_base ) . '%_%';
+                echo '<nav class="woocommerce-pagination">';
                 echo paginate_links( [ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                     'base'      => $base,
                     'format'    => 'page/%#%/',
@@ -406,13 +377,14 @@ class APFW_Filter_Ajax {
                     'prev_text' => is_rtl() ? '&rarr;' : '&larr;',
                     'next_text' => is_rtl() ? '&larr;' : '&rarr;',
                 ] );
+                echo '</nav>';
             } else {
                 woocommerce_pagination();
             }
         }
         $pagination = ob_get_clean();
 
-        // Render Result Count
+        // Render WooCommerce Result Count
         ob_start();
         if ( function_exists( 'woocommerce_result_count' ) ) {
             woocommerce_result_count();
@@ -425,6 +397,9 @@ class APFW_Filter_Ajax {
             wc_reset_loop();
         }
 
+        // Compute dynamic facet counts
+        $facet_counts = self::compute_facet_counts( $params );
+
         $response = [
             'success'           => true,
             'html'              => $html,
@@ -432,18 +407,113 @@ class APFW_Filter_Ajax {
             'result_count_html' => $result_count,
             'count'             => $query->found_posts,
             'max_num_pages'     => $query->max_num_pages,
-            'detected_template' => $template_id,
+            'facet_counts'      => $facet_counts,
         ];
 
-        // Cache response for 10 minutes (only if cache-busting _cb was not requested)
         if ( ! $has_cb ) {
             set_transient( $cache_key, $response, 10 * MINUTE_IN_SECONDS );
         }
 
-        if ( $is_rest ) {
-            return rest_ensure_response( $response );
-        }
         wp_send_json_success( $response );
+    }
+
+    /**
+     * Universal Filter Processor for Custom Post Types & Elementor Grids.
+     *
+     * @param array  $params    Filter parameters.
+     * @param string $post_type Target post type.
+     */
+    public function process_cpt_filter_request( $params, $post_type ) {
+        if ( ! class_exists( 'APFW_Query_Builder' ) ) {
+            require_once APFW_PLUGIN_DIR . 'includes/class-query-builder.php';
+        }
+
+        $paged = isset( $params['paged'] ) && absint( $params['paged'] ) > 0 ? absint( $params['paged'] ) : 1;
+        $args  = APFW_Query_Builder::build_query_args( $params );
+
+        $query = new WP_Query( $args );
+
+        // If an Elementor Loop Grid is active on the page, render using its exact Elementor Loop Item template design
+        $loop_template_id = self::resolve_elementor_loop_template_id( $params );
+        if ( $loop_template_id > 0 ) {
+            $html = self::render_elementor_loop_items( $query, $loop_template_id );
+        } else {
+            $html = APFW_Query_Builder::render_cpt_cards( $query );
+        }
+
+        $pagination   = APFW_Query_Builder::render_pagination( $query, $paged );
+        $facet_counts = APFW_Query_Builder::compute_cpt_facet_counts( $params, $post_type );
+
+        $response = [
+            'success'           => true,
+            'html'              => $html,
+            'pagination'        => $pagination,
+            'result_count_html' => '',
+            'count'             => (int) $query->found_posts,
+            'max_num_pages'     => (int) $query->max_num_pages,
+            'facet_counts'      => $facet_counts,
+        ];
+
+        wp_send_json_success( $response );
+    }
+
+    /**
+     * Attempt to resolve an Elementor Loop Item template ID from the active widget.
+     *
+     * @param array $params Request parameters containing page_id and element_id.
+     * @return int Template ID, or 0 if not found.
+     */
+    public static function resolve_elementor_loop_template_id( $params ) {
+        if ( empty( $params['element_id'] ) || empty( $params['page_id'] ) || ! class_exists( '\Elementor\Plugin' ) ) {
+            return 0;
+        }
+
+        $page_id    = absint( $params['page_id'] );
+        $element_id = sanitize_text_field( $params['element_id'] );
+
+        $document = \Elementor\Plugin::$instance->documents->get( $page_id );
+        if ( ! $document ) {
+            return 0;
+        }
+
+        $elements_data = $document->get_elements_data();
+        $widget_data   = \Elementor\Utils::find_element_recursive( $elements_data, $element_id );
+
+        if ( ! empty( $widget_data['settings']['template_id'] ) ) {
+            return absint( $widget_data['settings']['template_id'] );
+        }
+
+        return 0;
+    }
+
+    /**
+     * Render items using Elementor's native Loop Item template builder.
+     *
+     * @param WP_Query $query       Filtered query.
+     * @param int      $template_id Elementor Loop Item template ID.
+     * @return string HTML rendered loop items.
+     */
+    public static function render_elementor_loop_items( $query, $template_id ) {
+        ob_start();
+        if ( $query->have_posts() ) {
+            while ( $query->have_posts() ) {
+                $query->the_post();
+                $post_id      = get_the_ID();
+                $post_classes = get_post_class( [ 'elementor-loop-item', 'e-loop-item', 'elementor-grid-item', 'post-' . $post_id ], $post_id );
+                ?>
+                <div class="<?php echo esc_attr( implode( ' ', $post_classes ) ); ?>" data-id="<?php echo esc_attr( $post_id ); ?>">
+                    <?php
+                    // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Elementor rendered markup
+                    echo \Elementor\Plugin::$instance->frontend->get_builder_content_for_display( $template_id, true );
+                    ?>
+                </div>
+                <?php
+            }
+            wp_reset_postdata();
+        } else {
+            echo self::render_empty_state_html();
+        }
+        return ob_get_clean();
     }
 
     /**
@@ -479,7 +549,7 @@ class APFW_Filter_Ajax {
     /**
      * Optimized SQL query for price filtering using WooCommerce's lookup table.
      *
-     * @param array    $clauses Query clauses.
+     * @param array    $clauses  Query clauses.
      * @param WP_Query $wp_query The query object.
      * @return array
      */
@@ -495,7 +565,6 @@ class APFW_Filter_Ajax {
         $min     = self::$active_price_filter['min'];
         $max     = self::$active_price_filter['max'];
 
-        // Use wc_product_meta_lookup if available for ultra-fast variation and product price filtering
         if ( ! empty( $wpdb->wc_product_meta_lookup ) ) {
             if ( ! strstr( $clauses['join'], 'wc_product_meta_lookup' ) ) {
                 $clauses['join'] .= " LEFT JOIN {$wpdb->wc_product_meta_lookup} wc_lookup ON {$wpdb->posts}.ID = wc_lookup.product_id ";
@@ -518,12 +587,12 @@ class APFW_Filter_Ajax {
     }
 
     /**
-     * Build tax_query and meta_query from filter parameters.
+     * Build tax_query, meta_query, and sale post__in from filter parameters.
      *
      * @param WP_Query $query  The query to configure.
      * @param array    $params Sanitized filter parameters.
      */
-    public static function apply_elementor_filters( $query, $params ) {
+    public static function apply_product_filters( $query, $params ) {
         $tax_query  = $query->get( 'tax_query' ) ?: [];
         $meta_query = $query->get( 'meta_query' ) ?: [];
 
@@ -546,7 +615,6 @@ class APFW_Filter_Ajax {
                 $exclude_terms[] = $visibility_terms['exclude-from-catalog'];
             }
 
-            // Exclude out of stock items if requested or configured site-wide
             $hide_out_of_stock = ( 'yes' === get_option( 'woocommerce_hide_out_of_stock_items' ) );
             if ( ! empty( $params['apfw_in_stock'] ) || $hide_out_of_stock ) {
                 if ( ! empty( $visibility_terms['outofstock'] ) ) {
@@ -573,7 +641,25 @@ class APFW_Filter_Ajax {
             ];
         }
 
-        // Size / Custom Attribute Filter
+        // Automated Dynamic Product Attributes (`apfw_attr[pa_xxx][]`)
+        if ( ! empty( $params['apfw_attr'] ) && is_array( $params['apfw_attr'] ) ) {
+            foreach ( $params['apfw_attr'] as $taxonomy => $terms ) {
+                $clean_tax = sanitize_key( $taxonomy );
+                if ( taxonomy_exists( $clean_tax ) && ! empty( $terms ) ) {
+                    $clean_terms = array_filter( array_map( 'sanitize_text_field', (array) $terms ) );
+                    if ( ! empty( $clean_terms ) ) {
+                        $tax_query[] = [
+                            'taxonomy' => $clean_tax,
+                            'field'    => 'slug',
+                            'terms'    => $clean_terms,
+                            'operator' => 'IN',
+                        ];
+                    }
+                }
+            }
+        }
+
+        // Legacy explicit Size Attribute Filter
         if ( ! empty( $params['apfw_size'] ) && ! empty( $params['apfw_size_attr'] ) ) {
             $size_attr = sanitize_text_field( $params['apfw_size_attr'] );
             if ( taxonomy_exists( $size_attr ) ) {
@@ -585,7 +671,7 @@ class APFW_Filter_Ajax {
             }
         }
 
-        // Color / Custom Attribute Filter
+        // Legacy explicit Color Attribute Filter
         if ( ! empty( $params['apfw_color'] ) && ! empty( $params['apfw_color_attr'] ) ) {
             $color_attr = sanitize_text_field( $params['apfw_color_attr'] );
             if ( taxonomy_exists( $color_attr ) ) {
@@ -597,7 +683,7 @@ class APFW_Filter_Ajax {
             }
         }
 
-        // Rating Filter
+        // Customer Rating Filter
         if ( ! empty( $params['apfw_rating'] ) ) {
             $meta_query[] = [
                 'key'     => '_wc_average_rating',
@@ -607,13 +693,25 @@ class APFW_Filter_Ajax {
             ];
         }
 
-        // In Stock Filter (Explicit meta check in addition to visibility term)
+        // In Stock Filter
         if ( ! empty( $params['apfw_in_stock'] ) ) {
             $meta_query[] = [
                 'key'     => '_stock_status',
                 'value'   => 'instock',
                 'compare' => '=',
             ];
+        }
+
+        // On Sale Filter
+        if ( ! empty( $params['apfw_on_sale'] ) && function_exists( 'wc_get_product_ids_on_sale' ) ) {
+            $sale_ids = wc_get_product_ids_on_sale();
+            if ( ! empty( $sale_ids ) ) {
+                $existing_in = $query->get( 'post__in' );
+                $merged_in   = ! empty( $existing_in ) ? array_intersect( (array) $existing_in, $sale_ids ) : $sale_ids;
+                $query->set( 'post__in', ! empty( $merged_in ) ? $merged_in : [ 0 ] );
+            } else {
+                $query->set( 'post__in', [ 0 ] );
+            }
         }
 
         // Fallback price query for environments where wc_product_meta_lookup is not present

@@ -27,44 +27,47 @@ class APFW_Admin_Settings extends WC_Settings_Page {
     public function get_settings( $current_section = '' ) {
         $settings = array(
             array(
-                'title' => esc_html__( 'Filter Shortcode', 'advanced-product-filter-for-woocommerce' ),
-                'desc'  => '<code>[apfw_filters container=".products"]</code> &nbsp;<em>(' . esc_html__( 'or', 'advanced-product-filter-for-woocommerce' ) . ' <code>[advanced_product_filter container=".products"]</code>)</em><br><br><span style="font-weight:normal;">' . esc_html__( 'Copy and paste this shortcode into any page, post, or text widget to display the filter. The container attribute defines the CSS selector of the products loop you wish to update (e.g. .products or .elementor-loop-container).', 'advanced-product-filter-for-woocommerce' ) . '</span>',
-                'id'    => 'apfw_shortcode_display',
+                'title' => esc_html__( 'Automated Storefront Integration', 'advanced-product-filter-for-woocommerce' ),
+                'desc'  => esc_html__( 'The filter works automatically out of the box on your standard WooCommerce Shop and Category pages, and automatically discovers your store categories, price bounds, and product attributes. You can also place [apfw_filters] on any custom page.', 'advanced-product-filter-for-woocommerce' ),
+                'id'    => 'apfw_automation_section_title',
                 'type'  => 'title',
             ),
             array(
-                'type' => 'sectionend',
-                'id'   => 'apfw_shortcode_display',
+                'title'   => esc_html__( 'Auto-Inject on Shop & Category Pages', 'advanced-product-filter-for-woocommerce' ),
+                'desc'    => esc_html__( 'Automatically display the product filter bar above the standard WooCommerce product loop (no shortcode needed).', 'advanced-product-filter-for-woocommerce' ),
+                'id'      => 'apfw_auto_inject_shop',
+                'type'    => 'checkbox',
+                'default' => 'yes',
             ),
-
             array(
-                'title' => esc_html__( 'Filter Features', 'advanced-product-filter-for-woocommerce' ),
-                'desc'  => esc_html__( 'Enable or disable interactive frontend filter features.', 'advanced-product-filter-for-woocommerce' ),
-                'id'    => 'apfw_features_section_title',
-                'type'  => 'title',
+                'title'   => esc_html__( 'Auto-Detect Product Attributes', 'advanced-product-filter-for-woocommerce' ),
+                'desc'    => esc_html__( 'Automatically discover and render all populated WooCommerce product attributes (Size, Color, Brand, Material, etc.).', 'advanced-product-filter-for-woocommerce' ),
+                'id'      => 'apfw_auto_detect_attributes',
+                'type'    => 'checkbox',
+                'default' => 'yes',
             ),
             array(
                 'title'   => esc_html__( 'Active Filter Chips', 'advanced-product-filter-for-woocommerce' ),
-                'desc'    => esc_html__( 'Display removable filter tags/chips above the products grid showing currently applied filters.', 'advanced-product-filter-for-woocommerce' ),
+                'desc'    => esc_html__( 'Display removable filter tags/chips showing currently applied filters with one-click removal.', 'advanced-product-filter-for-woocommerce' ),
                 'id'      => 'apfw_show_active_chips',
                 'type'    => 'checkbox',
                 'default' => 'yes',
             ),
             array(
-                'title'   => esc_html__( 'Mobile Filter Toggle', 'advanced-product-filter-for-woocommerce' ),
-                'desc'    => esc_html__( 'Display a responsive filter toggle button on mobile devices to collapse the filter form.', 'advanced-product-filter-for-woocommerce' ),
+                'title'   => esc_html__( 'Mobile Filter Drawer', 'advanced-product-filter-for-woocommerce' ),
+                'desc'    => esc_html__( 'Automatically collapse the filter form into a responsive toggle drawer on mobile screens.', 'advanced-product-filter-for-woocommerce' ),
                 'id'      => 'apfw_enable_mobile_drawer',
                 'type'    => 'checkbox',
                 'default' => 'yes',
             ),
             array(
                 'type' => 'sectionend',
-                'id'   => 'apfw_features_section_title',
+                'id'   => 'apfw_automation_section_title',
             ),
 
             array(
-                'title' => esc_html__( 'Shortcode Appearance', 'advanced-product-filter-for-woocommerce' ),
-                'desc'  => esc_html__( 'Customize the global appearance of the filter shortcode output below.', 'advanced-product-filter-for-woocommerce' ),
+                'title' => esc_html__( 'Filter Bar Appearance', 'advanced-product-filter-for-woocommerce' ),
+                'desc'  => esc_html__( 'Customize the global appearance of the filter container below.', 'advanced-product-filter-for-woocommerce' ),
                 'id'    => 'apfw_shortcode_appearance_title',
                 'type'  => 'title',
             ),
@@ -89,7 +92,7 @@ class APFW_Admin_Settings extends WC_Settings_Page {
                     'inset'  => esc_html__( 'Inset', 'advanced-product-filter-for-woocommerce' ),
                     'outset' => esc_html__( 'Outset', 'advanced-product-filter-for-woocommerce' ),
                 ),
-                'default' => APFW_Main::get_setting( 'apfw_shortcode_border_style', 'apf_shortcode_border_style', 'none' ),
+                'default' => APFW_Main::get_setting( 'apfw_shortcode_border_style', 'apf_shortcode_border_style', 'solid' ),
             ),
             array(
                 'title'    => esc_html__( 'Border Width', 'advanced-product-filter-for-woocommerce' ),
@@ -147,10 +150,6 @@ class APFW_Admin_Settings extends WC_Settings_Page {
                 'desc'  => '<a href="https://joshuaetok.github.io/advance-filter/" target="_blank" rel="noopener noreferrer" class="button button-primary" style="text-decoration: none;">' . esc_html__( 'View Plugin Documentation', 'advanced-product-filter-for-woocommerce' ) . '</a>',
                 'id'    => 'apfw_docs_link',
                 'type'  => 'title',
-            ),
-            array(
-                'type' => 'sectionend',
-                'id'   => 'apfw_docs_link',
             ),
         );
 
